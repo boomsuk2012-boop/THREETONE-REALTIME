@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THREETONE Real-Time</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080611;color:#fff;font-family:system-ui,sans-serif;min-height:100vh}
+main{max-width:900px;margin:auto;padding:24px}.panel{background:#171326;border:1px solid #3a2b61;border-radius:20px;padding:22px;margin:14px 0}
+h1{letter-spacing:3px;text-align:center;margin:8px 0 18px}.muted{color:#b9b0cf}.id{font-size:38px;letter-spacing:8px;font-weight:800;text-align:center;color:#d7c4ff}
+input,button{font:inherit;border-radius:12px;padding:13px 15px;border:0;width:100%;margin:7px 0}
+input{background:#fff;color:#161020}button{background:#8755e8;color:white;font-weight:700;cursor:pointer}button.alt{background:#39304e}button:disabled{opacity:.5}
+.row{display:flex;gap:8px}.row>*{flex:1}.status{padding:10px;border-radius:10px;background:#29213b;text-align:center;margin-top:10px}.hidden{display:none}
+#screen{min-height:70vh;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:22px;background:radial-gradient(ellipse at 50% 110%,#342064,#090611 65%);border-radius:18px;overflow:hidden}
+.msg{max-width:80%;background:#fff;color:#171020;padding:12px 18px;border-radius:18px;font-size:clamp(18px,3vw,32px);animation:pop .25s ease}.msg b{display:block;font-size:.55em;color:#7652a8;margin-bottom:3px}
+@keyframes pop{from{opacity:0;transform:translateY(15px) scale(.96)}to{opacity:1;transform:none}}
+#brand{font-size:clamp(40px,9vw,100px);font-weight:900;letter-spacing:8px;text-align:center;text-shadow:0 0 20px #8d5cff,0 0 45px #245dff;animation:glow 2s infinite alternate}
+@keyframes glow{to{transform:perspective(500px) rotateY(12deg);text-shadow:0 0 35px #9b65ff,0 0 65px #245dff}}
+.small{font-size:13px}.center{text-align:center}
+</style></head>
+<body><main>
+<h1>THREETONE <span class="muted">REAL-TIME</span></h1>
+<section id="home" class="panel">
+ <h2>เลือกอุปกรณ์</h2>
+ <div class="row"><button id="displayMode">คอมพิวเตอร์ · จอแสดงผล</button><button id="remoteMode" class="alt">โทรศัพท์ · รีโมต</button></div>
+ <p class="muted small center">คอมใช้เปิดหน้าจอแสดงผล ส่วนโทรศัพท์ใช้เชื่อมต่อและส่งข้อความ</p>
+</section>
+<section id="displaySetup" class="panel hidden">
+ <h2>รหัสเชื่อมต่อของจอคอม</h2><div id="roomId" class="id">------</div>
+ <div class="row"><button id="newId" class="alt">สร้างรหัสใหม่</button><button id="copyId">คัดลอกรหัส</button></div>
+ <div id="displayStatus" class="status">กำลังเตรียมหน้าจอ...</div>
+ <p class="muted small">นำรหัสนี้ไปกรอกในโทรศัพท์ แล้วกดปุ่ม “เชื่อมต่อ”</p>
+ <button id="openScreen">เปิดจอแสดงผล</button>
+</section>
+<section id="remoteSetup" class="panel hidden">
+ <h2>เชื่อมต่อกับจอ THREETONE</h2>
+ <label>รหัส 6 หลักจากหน้าจอคอม</label><input id="code" inputmode="numeric" maxlength="6" placeholder="เช่น 482913">
+ <button id="connect">เชื่อมต่อ</button>
+ <div id="remoteStatus" class="status">ยังไม่ได้เชื่อมต่อ</div>
+ <div id="senderPanel" class="hidden">
+  <label>ชื่อผู้ส่ง</label><input id="sender" maxlength="24" placeholder="ใส่ชื่อของคุณ">
+  <label>ข้อความ</label><input id="message" maxlength="120" placeholder="พิมพ์ข้อความแล้วกดส่ง">
+  <button id="send">ส่งข้อความขึ้นจอ</button>
+  <p class="muted small">สามารถกด Enter เพื่อส่งข้อความได้</p>
+ </div>
+</section>
+<section id="screenPanel" class="hidden">
+ <div id="screen"><div id="brand">THREETONE</div></div>
+ <p class="center muted small">LIVE LED DISPLAY</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const socketAvailable = typeof window.io === "function";
+const socket = socketAvailable ? window.io() : null;
+let room="", connected=false;
+function show(id){["home","displaySetup","remoteSetup","screenPanel"].forEach(x=>$(x).classList.add("hidden"));$(id).classList.remove("hidden")}
+function makeCode(){return String(Math.floor(100000+Math.random()*900000))}
+function setRoom(code){room=code;$("roomId").textContent=code;if(socket)socket.emit("display:join",code)}
+$("displayMode").onclick=()=>{show("displaySetup");setRoom(makeCode());$("displayStatus").textContent="พร้อมให้โทรศัพท์เชื่อมต่อ"}
+$("remoteMode").onclick=()=>show("remoteSetup");
+$("newId").onclick=()=>{setRoom(makeCode());$("displayStatus").textContent="สร้างรหัสใหม่แล้ว"};
+$("copyId").onclick=async()=>{try{await navigator.clipboard.writeText(room);$("displayStatus").textContent="คัดลอกรหัสแล้ว"}catch(e){$("displayStatus").textContent="รหัสของคุณคือ "+room}};
+$("openScreen").onclick=()=>show("screenPanel");
+$("connect").onclick=()=>{const code=$("code").value.trim();if(!/^\d{6}$/.test(code)){$("remoteStatus").textContent="กรุณากรอกรหัส 6 หลัก";return}$("remoteStatus").textContent="กำลังเชื่อมต่อ...";socket.emit("remote:join",code)};
+if(socket){
+ socket.on("connect",()=>{if($("displaySetup").classList.contains("hidden")===false)$("displayStatus").textContent="เซิร์ฟเวอร์ออนไลน์ พร้อมเชื่อมต่อ"});
+ socket.on("connect_error",()=>{if(!$("displaySetup").classList.contains("hidden"))$("displayStatus").textContent="เชื่อมต่อเซิร์ฟเวอร์ไม่ได้"});
+ socket.on("remote:joined",d=>{connected=true;$("remoteStatus").textContent="เชื่อมต่อสำเร็จแล้ว";$("senderPanel").classList.remove("hidden")});
+ socket.on("remote:error",m=>{$("remoteStatus").textContent=m;$("senderPanel").classList.add("hidden")});
+ socket.on("chat:message",m=>{const el=document.createElement("div");el.className="msg";const b=document.createElement("b");b.textContent=m.name;const t=document.createElement("span");t.textContent=m.message;el.append(b,t);$("screen").insertBefore(el,$("brand"));while($("screen").querySelectorAll(".msg").length>7)$("screen").querySelector(".msg").remove()});
+}else{
+ $("displayStatus").textContent="โหมดตัวอย่าง: ปุ่มใช้งานได้ แต่ต้องเปิดผ่านเว็บไซต์ออนไลน์เพื่อเชื่อมต่อโทรศัพท์";
+}
+function send(){if(!connected||!socket)return;const name=$("sender").value.trim()||"ผู้ชม";const message=$("message").value.trim();if(!message)return;socket.emit("chat:send",{name,message});$("message").value=""}
+$("send").onclick=send;$("message").addEventListener("keydown",e=>{if(e.key==="Enter")send()});
+const params=new URLSearchParams(location.search);if(params.get("mode")==="remote")show("remoteSetup");else show("home");
+</script></body></html>
